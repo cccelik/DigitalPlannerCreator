@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Planner Preview</title>
+  <style>
+    body { font-family: Helvetica, Arial, sans-serif; margin: 24px; }
+    .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .thumb { border: 1px solid #ddd; padding: 6px; background: #fff; }
+    .thumb img { width: 100%; height: auto; display: block; }
+    a.button { display: inline-block; padding: 8px 12px; border: 1px solid #333; text-decoration: none; color: #333; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <a class="button" href="/">Back</a>
+    <a class="button" href="/download/{{ job_id }}">Download PDF</a>
+    <div>Preview for {{ year }}</div>
+  </div>
+
+  <div class="grid">
+    {% for img in images %}
+    <div class="thumb">
+      <img src="/preview/{{ job_id }}/{{ img }}" alt="{{ img }}" loading="lazy" />
+    </div>
+    {% endfor %}
+  </div>
+</body>
+</html>
