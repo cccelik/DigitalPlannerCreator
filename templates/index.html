@@ -65,7 +65,7 @@
       .row { grid-template-columns: 1fr; }
     }
 
-    input[type="number"], input[type="color"] {
+    input[type="number"], input[type="color"], select {
       width: 100%;
       height: 38px;
       border: 1px solid #d9d4c8;
@@ -147,9 +147,18 @@
             <label for="accent">Accent Color</label>
             <input id="accent" name="accent" type="color" value="#595e48" />
           </div>
+        </div>
+        <div class="row" style="margin-top: 12px;">
           <div>
             <label for="light_accent">Light Accent</label>
             <input id="light_accent" name="light_accent" type="color" value="#8f947c" />
+          </div>
+          <div>
+            <label for="orientation">Orientation</label>
+            <select id="orientation" name="orientation">
+              <option value="portrait" selected>Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
           </div>
         </div>
 

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from typing import Dict, List, Optional, Set, Tuple
 
 from reportlab.pdfgen import canvas
-from reportlab.lib.pagesizes import A4
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
 from reportlab.lib.colors import HexColor, black, white
 
@@ -258,13 +258,25 @@ def page_year(c: canvas.Canvas, page_num: int, refs: Dict[str, PageRef]):
 
     # 12 mini calendars in a grid (Monday start)
     cal = calendar.Calendar(firstweekday=calendar.MONDAY)
-    cols, rows = 3, 4
-    pad = 6 * mm
-    box_w = (PAGE_W - ML - MR - pad*(cols-1)) / cols
-    box_h = (PAGE_H - MT - MB - 70*mm - pad*(rows-1)) / rows
-
-    x0 = ML
-    y0 = PAGE_H - MT - 60*mm
+    is_landscape = PAGE_W > PAGE_H
+    if is_landscape:
+        cols, rows = 4, 3
+        pad = 1.5 * mm
+        max_box_h = (PAGE_H - MT - MB - 24*mm - pad*(rows-1)) / rows
+        max_box_w = (PAGE_W - ML - MR - pad*(cols-1)) / cols
+        box_h = min(max_box_h, max_box_w)
+        box_w = box_h
+        total_w = cols * box_w + pad * (cols - 1)
+        x0 = ML + ((PAGE_W - ML - MR) - total_w) / 2
+        total_h = rows * box_h + pad * (rows - 1)
+        y0 = MB + ((PAGE_H - MT - MB) - total_h) / 2 + (total_h - box_h)
+    else:
+        cols, rows = 3, 4
+        pad = 6 * mm
+        box_w = (PAGE_W - ML - MR - pad*(cols-1)) / cols
+        box_h = (PAGE_H - MT - MB - 70*mm - pad*(rows-1)) / rows
+        x0 = ML
+        y0 = PAGE_H - MT - 60*mm
 
     for i in range(12):
         m = i + 1
@@ -382,8 +394,9 @@ def page_month(c: canvas.Canvas, page_num: int, m: int, refs: Dict[str, PageRef]
 
     # Monthly notes / goals section (simple, clean)
     box_title_y = grid_top - rows*ch - 18
+    is_landscape = PAGE_W > PAGE_H
     box_h = 70 * mm
-    box_w = grid_w
+    box_w = grid_w - 4 if is_landscape else grid_w
     title_pad = 4 * mm
     box_y = box_title_y - title_pad
     c.setFillColor(ACCENT)
@@ -392,11 +405,18 @@ def page_month(c: canvas.Canvas, page_num: int, m: int, refs: Dict[str, PageRef]
     c.setFillColor(black)
 
     c.setLineWidth(0.6)
-    c.rect(ML, box_y - box_h, box_w, box_h, stroke=1, fill=0)
+    if is_landscape:
+        box_x = ML + 2
+        min_bottom = MB + 24
+        if box_y - box_h < min_bottom:
+            box_h = box_y - min_bottom
+    else:
+        box_x = ML
+    c.rect(box_x, box_y - box_h, box_w, box_h, stroke=1, fill=0)
     c.setLineWidth(0.3)
     yy = box_y - 12
     while yy > box_y - box_h + 10:
-        c.line(ML + 6, yy, ML + box_w - 6, yy)
+        c.line(box_x + 6, yy, box_x + box_w - 6, yy)
         yy -= 12
 
     draw_tabs(c, refs)
@@ -533,6 +553,9 @@ def page_daily(
 
     schedule_top = PAGE_H - MT - 50
     schedule_bottom = MB + 16
+    if PAGE_W > PAGE_H:
+        schedule_top = PAGE_H - MT - 42
+        schedule_bottom = MB + 22
 
     # Schedule (full height)
     c.setFillColor(black)
@@ -568,6 +591,9 @@ def page_daily(
     title_gap = 5
     line_gap = 12
     sy = schedule_top + 14
+    if PAGE_W > PAGE_H:
+        line_gap = 10
+        sy = schedule_top + 10
 
     def draw_section(title: str, lines: int, checkbox: bool = False):
         nonlocal sy
@@ -589,7 +615,7 @@ def page_daily(
 
     draw_section("Priorities", 3, checkbox=False)
     draw_section("Habits", 3, checkbox=False)
-    draw_section("Tasks", 8, checkbox=True)
+    draw_section("Tasks", 8 if PAGE_W <= PAGE_H else 6, checkbox=True)
 
     # Notes grid fills remaining space
     notes_top = sy + line_gap - 14
@@ -601,8 +627,10 @@ def page_daily(
         grid_bottom = notes_bottom + 2
         c.setLineWidth(0.3)
         cell = 6 * mm
-        rows = 27
-        cols = 10
+        max_rows = int((notes_top - notes_bottom) / cell)
+        max_cols = int((side_w - 4) / cell)
+        rows = max(1, min(27, max_rows))
+        cols = max(1, min(10, max_cols))
         grid_h = cell * rows
         grid_w = cell * cols
         grid_x = side_x + 2
@@ -642,10 +670,21 @@ def page_diary(c: canvas.Canvas, page_num: int, d: date, refs: Dict[str, PageRef
     bottom = MB + 20
 
     c.setLineWidth(0.3)
-    y = top
-    while y > bottom:
-        c.line(left, y, right, y)
-        y -= 12
+    if PAGE_W > PAGE_H:
+        gap = 18 * mm
+        mid_x = (left + right) / 2
+        left_end = mid_x - gap / 2
+        right_start = mid_x + gap / 2
+        y = top
+        while y > bottom:
+            c.line(left, y, left_end, y)
+            c.line(right_start, y, right, y)
+            y -= 12
+    else:
+        y = top
+        while y > bottom:
+            c.line(left, y, right, y)
+            y -= 12
 
     draw_tabs(c, refs)
     footer(c, page_num)
@@ -665,10 +704,21 @@ def page_notes(c: canvas.Canvas, page_num: int, refs: Dict[str, PageRef], n: int
     bottom = MB + 20
 
     c.setLineWidth(0.3)
-    y = top
-    while y > bottom:
-        c.line(left, y, right, y)
-        y -= 12
+    if PAGE_W > PAGE_H:
+        gap = 18 * mm
+        mid_x = (left + right) / 2
+        left_end = mid_x - gap / 2
+        right_start = mid_x + gap / 2
+        y = top
+        while y > bottom:
+            c.line(left, y, left_end, y)
+            c.line(right_start, y, right, y)
+            y -= 12
+    else:
+        y = top
+        while y > bottom:
+            c.line(left, y, right, y)
+            y -= 12
 
     # Nav
     c.setFont(FONT, 10)
@@ -688,16 +738,25 @@ def set_theme(accent_hex: str, light_hex: Optional[str] = None):
     if light_hex:
         LIGHT_ACCENT = HexColor(light_hex)
 
+def set_page_size(orientation: str):
+    global PAGE_W, PAGE_H
+    if orientation == "landscape":
+        PAGE_W, PAGE_H = landscape(A4)
+    else:
+        PAGE_W, PAGE_H = A4
+
 def build_planner(
     output_path: str,
     year: int,
     accent_hex: str,
     light_hex: Optional[str],
     include_sections: Set[str],
+    orientation: str = "portrait",
 ):
     global YEAR
     YEAR = year
     set_theme(accent_hex, light_hex)
+    set_page_size(orientation)
 
     all_days = daterange_year(YEAR)
 
@@ -736,7 +795,7 @@ def build_planner(
     if "DIARY" in include_sections:
         diary_refs = {d: PageRef(diary_key(d)) for d in all_days}
 
-    c = canvas.Canvas(output_path, pagesize=A4)
+    c = canvas.Canvas(output_path, pagesize=(PAGE_W, PAGE_H))
     c.setTitle(f"{YEAR} Planner")
 
     page_num = 1
@@ -808,7 +867,7 @@ def build_planner(
 
 def build():
     include_sections = {"YEAR", "MONTHS", "WEEKS", "DAYS", "DIARY", "NOTES"}
-    build_planner(OUTFILE, YEAR, "#595e48", "#8f947c", include_sections)
+    build_planner(OUTFILE, YEAR, "#595e48", "#8f947c", include_sections, "portrait")
 
 def build_sample(
     output_path: str,
@@ -816,10 +875,12 @@ def build_sample(
     accent_hex: str,
     light_hex: Optional[str],
     include_sections: Set[str],
+    orientation: str = "portrait",
 ):
     global YEAR
     YEAR = year
     set_theme(accent_hex, light_hex)
+    set_page_size(orientation)
 
     all_days = daterange_year(YEAR)
     first_day = all_days[0]
@@ -851,7 +912,7 @@ def build_sample(
     if "DIARY" in include_sections:
         diary_refs = {first_day: PageRef(diary_key(first_day))}
 
-    c = canvas.Canvas(output_path, pagesize=A4)
+    c = canvas.Canvas(output_path, pagesize=(PAGE_W, PAGE_H))
     c.setTitle(f"{YEAR} Planner Sample")
     page_num = 1
 

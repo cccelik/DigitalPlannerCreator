@@ -27,6 +27,7 @@ def generate():
     accent = request.form.get("accent", "#595e48")
     light_accent = request.form.get("light_accent", "#8f947c")
     include: Set[str] = set(request.form.getlist("sections"))
+    orientation = request.form.get("orientation", "portrait")
 
     if not include:
         return "Select at least one section.", 400
@@ -35,7 +36,7 @@ def generate():
     job_dir = tempfile.mkdtemp(prefix="planner_preview_")
     output_path = os.path.join(job_dir, f"planner_{year}.pdf")
 
-    build_planner(output_path, year, accent, light_accent, include)
+    build_planner(output_path, year, accent, light_accent, include, orientation)
 
     return send_file(output_path, as_attachment=True, download_name=f"planner_{year}.pdf")
 
@@ -46,6 +47,7 @@ def preview_sample():
     accent = request.form.get("accent", "#595e48")
     light_accent = request.form.get("light_accent", "#8f947c")
     include: Set[str] = set(request.form.getlist("sections"))
+    orientation = request.form.get("orientation", "portrait")
 
     if not include:
         include = set(DEFAULT_SECTIONS)
@@ -54,7 +56,7 @@ def preview_sample():
     job_dir = tempfile.mkdtemp(prefix="planner_sample_")
     output_path = os.path.join(job_dir, f"planner_sample_{year}.pdf")
 
-    build_sample(output_path, year, accent, light_accent, include)
+    build_sample(output_path, year, accent, light_accent, include, orientation)
 
     images = convert_from_path(output_path, dpi=140)
     image_names = []
